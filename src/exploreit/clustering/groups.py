@@ -1,0 +1,68 @@
+"""Groups of similar documents, made greedily from the similarity matrix.
+
+1. The row with the most ones (among documents not grouped yet) makes a group:
+   its document and every remaining document similar to it.
+2. The rows and columns of that group are crossed out.
+3. Repeat until no row is left.
+
+Ties go to the row that comes first, so the result does not depend on chance.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from exploreit.clustering.distance import Matrix
+from exploreit.clustering.similarity import similar_set_sizes, similarity_matrix
+
+type Group = tuple[int, ...]
+
+
+def greedy_groups(similarity: Matrix) -> list[Group]:
+    """Document indices of each group, in the order the groups were made."""
+    remaining = list(range(len(similarity)))
+    groups: list[Group] = []
+    while remaining:
+        rows = similarity[np.ix_(remaining, remaining)]
+        best = int(np.argmax(rows.sum(axis=1)))
+        group = tuple(remaining[column] for column in np.flatnonzero(rows[best]))
+        groups.append(group)
+        remaining = [document for document in remaining if document not in group]
+    return groups
+
+
+def group_labels(groups: list[Group], count: int) -> list[str]:
+    """The group name of every document: G1 for the first group made, G2 for the next ..."""
+    labels = [""] * count
+    for number, group in enumerate(groups, start=1):
+        for document in group:
+            labels[document] = f"G{number}"
+    return labels
+
+
+@dataclass(frozen=True)
+class ThresholdTrial:
+    """What one threshold gives, a row of the table used to pick it by experiment."""
+
+    threshold: float
+    smallest_set: int
+    groups: int
+    smallest_group: int
+
+
+def threshold_trials(distances: Matrix) -> list[ThresholdTrial]:
+    """Try every distinct distance between two documents as the threshold."""
+    upper = distances[np.triu_indices(len(distances), k=1)]
+    trials = []
+    for threshold in np.unique(upper):
+        similarity = similarity_matrix(distances, float(threshold))
+        groups = greedy_groups(similarity)
+        trials.append(
+            ThresholdTrial(
+                threshold=float(threshold),
+                smallest_set=min(similar_set_sizes(similarity)),
+                groups=len(groups),
+                smallest_group=min(len(group) for group in groups),
+            )
+        )
+    return trials
