@@ -20,6 +20,14 @@ def quote(value: str) -> str:
     return "'" + "".join(_ESCAPES.get(sign, sign) for sign in value) + "'"
 
 
+def nominal(values: Iterable[str]) -> str:
+    """Type of a nominal attribute, e.g. `{G1,G2}`: its values once each, in first-seen order.
+
+    That order is the one Weka's StringToNominal filter gives.
+    """
+    return "{" + ",".join(quote(value) for value in dict.fromkeys(values)) + "}"
+
+
 def arff_text(
     relation: str, attributes: Sequence[Attribute], rows: Iterable[Sequence[Value]]
 ) -> str:

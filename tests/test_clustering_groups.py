@@ -4,8 +4,11 @@ from exploreit.clustering.groups import (
     ThresholdTrial,
     greedy_groups,
     group_labels,
+    grouped_attributes,
+    grouped_rows,
     threshold_trials,
 )
+from exploreit.clustering.tfidf import TermMatrix
 
 
 def test_row_with_most_ones_makes_the_first_group() -> None:
@@ -71,3 +74,17 @@ def test_threshold_trials_try_each_distance() -> None:
         ThresholdTrial(threshold=2.0, smallest_set=2, groups=1, smallest_group=3),
         ThresholdTrial(threshold=5.0, smallest_set=3, groups=1, smallest_group=3),
     ]
+
+
+def test_group_column_is_string_then_nominal() -> None:
+    matrix = TermMatrix(("a", "b"), ("kot",), np.array([[1.0], [0.0]]))
+
+    assert grouped_attributes(matrix, ["G2", "G1"], as_nominal=False)[-1] == ("cluster", "string")
+    assert grouped_attributes(matrix, ["G2", "G1"], as_nominal=True)[-1] == ("cluster", "{G2,G1}")
+    assert grouped_rows(matrix, ["G2", "G1"]) == [["a", 1.0, "G2"], ["b", 0.0, "G1"]]
+
+
+def test_group_column_gets_another_name_when_a_term_is_cluster() -> None:
+    matrix = TermMatrix(("a",), ("cluster",), np.array([[1.0]]))
+
+    assert grouped_attributes(matrix, ["G1"], as_nominal=True)[-1][0] == "cluster_"

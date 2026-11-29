@@ -8,12 +8,15 @@
 Ties go to the row that comes first, so the result does not depend on chance.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
+from exploreit.clustering.arff import STRING, Attribute, Value, nominal
 from exploreit.clustering.distance import Matrix
 from exploreit.clustering.similarity import similar_set_sizes, similarity_matrix
+from exploreit.clustering.tfidf import TermMatrix, matrix_attributes, matrix_rows
 
 type Group = tuple[int, ...]
 
@@ -38,6 +41,24 @@ def group_labels(groups: list[Group], count: int) -> list[str]:
         for document in group:
             labels[document] = f"G{number}"
     return labels
+
+
+CLUSTER = "cluster"
+
+
+def grouped_attributes(
+    matrix: TermMatrix, labels: Sequence[str], as_nominal: bool
+) -> list[Attribute]:
+    """Columns of the term weight database with a group column added at the end.
+
+    The group column is a string (step 4) or, as after StringToNominal, nominal (step 5).
+    """
+    name = f"{CLUSTER}_" if CLUSTER in matrix.terms else CLUSTER
+    return [*matrix_attributes(matrix), (name, nominal(labels) if as_nominal else STRING)]
+
+
+def grouped_rows(matrix: TermMatrix, labels: Sequence[str]) -> list[list[Value]]:
+    return [[*row, label] for row, label in zip(matrix_rows(matrix), labels, strict=True)]
 
 
 @dataclass(frozen=True)

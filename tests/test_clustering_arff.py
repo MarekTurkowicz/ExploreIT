@@ -7,6 +7,7 @@ from exploreit.clustering.arff import (
     STRING,
     TERMS_ATTRIBUTES,
     arff_text,
+    nominal,
     quote,
     terms_rows,
     write_arff,
@@ -53,3 +54,7 @@ def test_terms_database_keeps_repeated_terms(tmp_path: Path) -> None:
     write_arff(path, "pages", TERMS_ATTRIBUTES, terms_rows({"https://a.pl/": ["kot", "kot"]}))
 
     assert path.read_text(encoding="utf-8").splitlines()[-1] == "https://a.pl/,'kot kot'"
+
+
+def test_nominal_lists_values_once_in_first_seen_order() -> None:
+    assert nominal(["G2", "G1", "G2", "two words"]) == "{G2,G1,'two words'}"
