@@ -405,6 +405,84 @@ CsvDatabase = Annotated[
 
 
 @app.command()
+def arff(
+    database_file: CsvDatabase,
+    count: Annotated[int, typer.Option(min=1, help="Number of documents to take.")] = 20,
+    min_terms: Annotated[
+        int, typer.Option(min=1, help="Skip pages with fewer terms than this.")
+    ] = 6,
+    template_share: Annotated[
+        float,
+        typer.Option(
+            min=0.0, max=1.0, help="Drop terms found on more than this share of documents."
+        ),
+    ] = 0.8,
+    min_documents: Annotated[
+        int, typer.Option(min=1, help="Drop terms found on fewer documents than this.")
+    ] = 2,
+    output: Annotated[
+        Path | None, typer.Option(help="ARFF file to write (default: next to the database).")
+    ] = None,
+    word_counts: Annotated[
+        bool,
+        typer.Option("--word-counts/--word-presence", help="Weight repeated terms by their count."),
+    ] = True,
+    tf: Annotated[bool, typer.Option("--tf/--no-tf", help="TF transform: log(1 + f).")] = True,
+    idf: Annotated[
+        bool, typer.Option("--idf/--no-idf", help="IDF transform: f * log(N / df).")
+    ] = True,
+    words_to_keep: Annotated[
+        int, typer.Option(min=1, help="Keep only this many most used terms as columns.")
+    ] = 1000,
+) -> None:
+    """Save pages of a CSV content database as ARFF: their terms, then term weights.
+
+    The first file holds each URL with its terms; the second (`*_tfidf.arff`) holds
+    each URL with one weight per term, as Weka's StringToWordVector makes them.
+    """
+    from exploreit.clustering.arff import TERMS_ATTRIBUTES, terms_rows, write_arff
+    from exploreit.clustering.terms import collect_documents, database_contents, summarize_terms
+    from exploreit.clustering.tfidf import matrix_attributes, matrix_rows, string_to_word_vector
+
+    try:
+        contents = database_contents(load_database(database_file))
+    except ValueError as error:
+        console.print(f"[red]{error}[/]")
+        raise typer.Exit(code=1) from error
+    documents = collect_documents(contents, count, min_terms, template_share, min_documents)
+    if not documents:
+        console.print(
+            "[red]No page has enough terms.[/] Save the database with text fields "
+            "(title, description, keywords, body) or lower --min-terms / --min-documents."
+        )
+        raise typer.Exit(code=1)
+
+    arff_file = output or database_file.with_suffix(".arff")
+    write_arff(arff_file, database_file.stem, TERMS_ATTRIBUTES, terms_rows(documents))
+    summary = summarize_terms(documents)
+    console.print(
+        f"{summary.documents} documents, {summary.terms} terms "
+        f"({summary.distinct} distinct, {summary.shared} on two or more documents) "
+        f"saved to {arff_file}"
+    )
+
+    matrix = string_to_word_vector(
+        documents,
+        output_word_counts=word_counts,
+        tf_transform=tf,
+        idf_transform=idf,
+        words_to_keep=words_to_keep,
+    )
+    vector_file = arff_file.with_name(f"{arff_file.stem}_tfidf.arff")
+    write_arff(
+        vector_file, f"{database_file.stem}_tfidf", matrix_attributes(matrix), matrix_rows(matrix)
+    )
+    console.print(
+        f"{len(matrix.urls)} documents x {len(matrix.terms)} term weights saved to {vector_file}"
+    )
+
+
+@app.command()
 def diff(first: CsvDatabase, second: CsvDatabase) -> None:
     """Compare two CSV content databases: their structure and their content."""
     try:

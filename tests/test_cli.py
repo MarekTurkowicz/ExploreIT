@@ -226,3 +226,54 @@ def test_rank_command_prints_and_saves_rankings(tmp_path: Path) -> None:
     assert "P1 → P2 → P3 → P1" in result.output
     assert (tmp_path / "crawl-ranking.csv").exists()
     assert (tmp_path / "crawl-A-weighted.csv").exists()
+
+
+def test_arff_command_saves_terms_database(tmp_path: Path) -> None:
+    database = tmp_path / "pages.csv"
+    database.write_text(
+        "url,title,body\n"
+        "https://example.com/a,Kot,kot pies ryba alpha beta\n"
+        "https://example.com/b,Ryba,kot ryba gamma delta epsilon zeta\n",
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(app, ["arff", str(database), "--template-share", "1"])
+
+    assert result.exit_code == 0, result.output
+    assert "2 documents" in result.output
+    lines = (tmp_path / "pages.arff").read_text(encoding="utf-8").splitlines()
+    assert "@attribute terms string" in lines
+    assert "https://example.com/a,'kot kot ryba'" in lines
+
+
+def test_arff_command_needs_text_fields(tmp_path: Path) -> None:
+    database = tmp_path / "pages.csv"
+    database.write_text("url,keywords\nhttps://example.com/a,\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["arff", str(database)])
+
+    assert result.exit_code == 1
+    assert "text fields" in result.output
+
+
+def test_arff_command_saves_tf_idf_weights(tmp_path: Path) -> None:
+    database = tmp_path / "pages.csv"
+    database.write_text(
+        "url,body\n"
+        "https://example.com/a,kot kot pies ryba alpha beta\n"
+        "https://example.com/b,kot ryba gamma delta epsilon zeta\n"
+        "https://example.com/c,pies ryba theta iota kappa sigma\n",
+        encoding="utf-8",
+    )
+
+    result = runner.invoke(app, ["arff", str(database), "--template-share", "1"])
+
+    assert result.exit_code == 0, result.output
+    lines = (tmp_path / "pages_tfidf.arff").read_text(encoding="utf-8").splitlines()
+    assert lines[2:6] == [
+        "@attribute url string",
+        "@attribute kot numeric",
+        "@attribute pies numeric",
+        "@attribute ryba numeric",
+    ]
+    assert lines[-1].startswith("https://example.com/c,0,")
