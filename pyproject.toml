@@ -56,7 +56,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["sv_ttk.*"]
+module = ["sv_ttk.*", "scipy.*"]
 ignore_missing_imports = true
 
 # matplotlib's Tk backend and parts of tkinter are not fully typed.
