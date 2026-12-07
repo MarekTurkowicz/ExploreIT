@@ -1,6 +1,7 @@
 import pytest
 
 from exploreit.clustering.evaluation import classes_to_clusters
+from exploreit.clustering.pipeline import confusion_text
 
 
 def test_perfect_match_has_no_errors() -> None:
@@ -36,3 +37,9 @@ def test_each_class_names_at_most_one_group() -> None:
 def test_groups_and_classes_must_have_the_same_length() -> None:
     with pytest.raises(ValueError):
         classes_to_clusters([0, 1], ["A"])
+
+
+def test_confusion_text_lists_class_counts_per_cluster() -> None:
+    result = classes_to_clusters([0, 0, 1], ["A", "B", "B"])
+
+    assert confusion_text(result) == "0:[1 1] 1:[0 1]"

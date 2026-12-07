@@ -277,3 +277,40 @@ def test_arff_command_saves_tf_idf_weights(tmp_path: Path) -> None:
         "@attribute ryba numeric",
     ]
     assert lines[-1].startswith("https://example.com/c,0,")
+
+
+def test_cluster_command_groups_documents_and_saves_results(tmp_path: Path) -> None:
+    rows = [
+        *(f"https://cats.pl/{n},kot mruczy kot miauczy mleko kot{n % 3} sierść" for n in range(4)),
+        *(
+            f"https://cars.pl/{n},auto silnik auto opony benzyna auto{n % 3} droga"
+            for n in range(4)
+        ),
+    ]
+    database = tmp_path / "pages.csv"
+    database.write_text("url,body\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["cluster", str(database), "--min-documents", "1"])
+
+    assert result.exit_code == 0, result.output
+    assert "2 groups" in result.output
+    assert "SimpleKMeans" in result.output
+    for suffix in ("distances.csv", "similarity.csv", "documents.csv", "evaluation.csv"):
+        assert (tmp_path / f"pages_{suffix}").exists()
+    nominal = (tmp_path / "pages_groups_nominal.arff").read_text(encoding="utf-8")
+    assert "@attribute cluster {G1,G2}" in nominal or "@attribute cluster {G2,G1}" in nominal
+
+
+def test_cluster_command_rejects_too_few_documents(tmp_path: Path) -> None:
+    database = tmp_path / "pages.csv"
+    database.write_text(
+        "url,body\nhttps://a.pl/,kot pies ryba mysz koza krowa\n"
+        "https://b.pl/,kot pies ryba mysz koza owca\n",
+        encoding="utf-8",
+    )
+
+    args = ["cluster", str(database), "--min-documents", "1", "--template-share", "1"]
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 1
+    assert "cannot form sets" in result.output

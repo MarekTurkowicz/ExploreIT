@@ -2,8 +2,9 @@
 
 import webbrowser
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 from pydantic import ValidationError
@@ -33,6 +34,9 @@ from exploreit.models import CrawledPage
 from exploreit.options import USER_AGENT, ContentField, Dangling, LinkMode, Normalization
 from exploreit.storage import write_csv, write_sqlite
 from exploreit.urls import Scope
+
+if TYPE_CHECKING:
+    from exploreit.clustering.tfidf import TermMatrix
 
 app = typer.Typer(help="ExploreIT: web structure exploration toolkit.", no_args_is_help=True)
 console = Console()
@@ -404,42 +408,46 @@ CsvDatabase = Annotated[
 ]
 
 
-@app.command()
-def arff(
-    database_file: CsvDatabase,
-    count: Annotated[int, typer.Option(min=1, help="Number of documents to take.")] = 20,
-    min_terms: Annotated[
-        int, typer.Option(min=1, help="Skip pages with fewer terms than this.")
-    ] = 6,
-    template_share: Annotated[
-        float,
-        typer.Option(
-            min=0.0, max=1.0, help="Drop terms found on more than this share of documents."
-        ),
-    ] = 0.8,
-    min_documents: Annotated[
-        int, typer.Option(min=1, help="Drop terms found on fewer documents than this.")
-    ] = 2,
-    output: Annotated[
-        Path | None, typer.Option(help="ARFF file to write (default: next to the database).")
-    ] = None,
-    word_counts: Annotated[
-        bool,
-        typer.Option("--word-counts/--word-presence", help="Weight repeated terms by their count."),
-    ] = True,
-    tf: Annotated[bool, typer.Option("--tf/--no-tf", help="TF transform: log(1 + f).")] = True,
-    idf: Annotated[
-        bool, typer.Option("--idf/--no-idf", help="IDF transform: f * log(N / df).")
-    ] = True,
-    words_to_keep: Annotated[
-        int, typer.Option(min=1, help="Keep only this many most used terms as columns.")
-    ] = 1000,
-) -> None:
-    """Save pages of a CSV content database as ARFF: their terms, then term weights.
+DocumentCount = Annotated[int, typer.Option(min=1, help="Number of documents to take.")]
+MinTerms = Annotated[int, typer.Option(min=1, help="Skip pages with fewer terms than this.")]
+TemplateShare = Annotated[
+    float,
+    typer.Option(min=0.0, max=1.0, help="Drop terms found on more than this share of documents."),
+]
+MinDocuments = Annotated[
+    int, typer.Option(min=1, help="Drop terms found on fewer documents than this.")
+]
+ArffOutput = Annotated[
+    Path | None, typer.Option(help="ARFF file to write (default: next to the database).")
+]
+WordCounts = Annotated[
+    bool,
+    typer.Option("--word-counts/--word-presence", help="Weight repeated terms by their count."),
+]
+TfTransform = Annotated[bool, typer.Option("--tf/--no-tf", help="TF transform: log(1 + f).")]
+IdfTransform = Annotated[
+    bool, typer.Option("--idf/--no-idf", help="IDF transform: f * log(N / df).")
+]
+WordsToKeep = Annotated[
+    int, typer.Option(min=1, help="Keep only this many most used terms as columns.")
+]
 
-    The first file holds each URL with its terms; the second (`*_tfidf.arff`) holds
-    each URL with one weight per term, as Weka's StringToWordVector makes them.
-    """
+
+@dataclass(frozen=True)
+class _TermOptions:
+    count: int
+    min_terms: int
+    template_share: float
+    min_documents: int
+    output: Path | None
+    word_counts: bool
+    tf: bool
+    idf: bool
+    words_to_keep: int
+
+
+def _term_databases(database_file: Path, options: _TermOptions) -> "TermMatrix":
+    """Steps 1-2: save the terms and the term weights of the documents as ARFF."""
     from exploreit.clustering.arff import TERMS_ATTRIBUTES, terms_rows, write_arff
     from exploreit.clustering.terms import collect_documents, database_contents, summarize_terms
     from exploreit.clustering.tfidf import matrix_attributes, matrix_rows, string_to_word_vector
@@ -449,7 +457,9 @@ def arff(
     except ValueError as error:
         console.print(f"[red]{error}[/]")
         raise typer.Exit(code=1) from error
-    documents = collect_documents(contents, count, min_terms, template_share, min_documents)
+    documents = collect_documents(
+        contents, options.count, options.min_terms, options.template_share, options.min_documents
+    )
     if not documents:
         console.print(
             "[red]No page has enough terms.[/] Save the database with text fields "
@@ -457,7 +467,7 @@ def arff(
         )
         raise typer.Exit(code=1)
 
-    arff_file = output or database_file.with_suffix(".arff")
+    arff_file = options.output or database_file.with_suffix(".arff")
     write_arff(arff_file, database_file.stem, TERMS_ATTRIBUTES, terms_rows(documents))
     summary = summarize_terms(documents)
     console.print(
@@ -468,10 +478,10 @@ def arff(
 
     matrix = string_to_word_vector(
         documents,
-        output_word_counts=word_counts,
-        tf_transform=tf,
-        idf_transform=idf,
-        words_to_keep=words_to_keep,
+        output_word_counts=options.word_counts,
+        tf_transform=options.tf,
+        idf_transform=options.idf,
+        words_to_keep=options.words_to_keep,
     )
     vector_file = arff_file.with_name(f"{arff_file.stem}_tfidf.arff")
     write_arff(
@@ -480,6 +490,139 @@ def arff(
     console.print(
         f"{len(matrix.urls)} documents x {len(matrix.terms)} term weights saved to {vector_file}"
     )
+    return matrix
+
+
+@app.command()
+def arff(
+    database_file: CsvDatabase,
+    count: DocumentCount = 20,
+    min_terms: MinTerms = 6,
+    template_share: TemplateShare = 0.8,
+    min_documents: MinDocuments = 2,
+    output: ArffOutput = None,
+    word_counts: WordCounts = True,
+    tf: TfTransform = True,
+    idf: IdfTransform = True,
+    words_to_keep: WordsToKeep = 1000,
+) -> None:
+    """Save pages of a CSV content database as ARFF: their terms, then term weights.
+
+    The first file holds each URL with its terms; the second (`*_tfidf.arff`) holds
+    each URL with one weight per term, as Weka's StringToWordVector makes them.
+    """
+    _term_databases(
+        database_file,
+        _TermOptions(
+            count,
+            min_terms,
+            template_share,
+            min_documents,
+            output,
+            word_counts,
+            tf,
+            idf,
+            words_to_keep,
+        ),
+    )
+
+
+@app.command()
+def cluster(
+    database_file: CsvDatabase,
+    count: DocumentCount = 20,
+    min_terms: MinTerms = 6,
+    template_share: TemplateShare = 0.8,
+    min_documents: MinDocuments = 2,
+    output: ArffOutput = None,
+    word_counts: WordCounts = True,
+    tf: TfTransform = True,
+    idf: IdfTransform = True,
+    words_to_keep: WordsToKeep = 1000,
+    threshold: Annotated[
+        float | None,
+        typer.Option(
+            min=0.0,
+            help="Largest distance of similar documents (default: smallest "
+            "giving every document --min-similar similar ones).",
+        ),
+    ] = None,
+    min_similar: Annotated[
+        int, typer.Option(min=1, help="Similar documents each one needs, itself included.")
+    ] = 3,
+) -> None:
+    """Group pages of a CSV content database and compare grouping algorithms.
+
+    Saves the term and term weight ARFF files, the distance and similarity matrices,
+    the threshold trials, the groups (as an ARFF column, string and nominal), every
+    algorithm's clusters and their classes to clusters evaluation.
+    """
+    from exploreit.clustering.pipeline import group_documents, save_report
+
+    matrix = _term_databases(
+        database_file,
+        _TermOptions(
+            count,
+            min_terms,
+            template_share,
+            min_documents,
+            output,
+            word_counts,
+            tf,
+            idf,
+            words_to_keep,
+        ),
+    )
+    try:
+        report = group_documents(matrix, threshold, min_similar)
+    except ValueError as error:
+        console.print(f"[red]{error}[/]")
+        raise typer.Exit(code=1) from error
+
+    console.print(
+        f"\nThreshold {report.threshold:.4f}: {len(report.groups)} groups, sizes "
+        f"{[len(group) for group in report.groups]}"
+    )
+    if len(report.groups) == 1:
+        console.print(
+            "[yellow]All documents form one group.[/] Try fewer columns (--words-to-keep), "
+            "a lower --threshold or other documents."
+        )
+    groups = Table(title="Groups (step 3c)")
+    groups.add_column("group")
+    groups.add_column("documents")
+    for number, group in enumerate(report.groups, start=1):
+        groups.add_row(f"G{number}", " ".join(report.documents[document] for document in group))
+    console.print(groups)
+
+    results = Table(title="Classes to clusters (steps 6-7)")
+    for column in ("algorithm", "clusters", "incorrect", "classes of clusters"):
+        results.add_column(column)
+    for run in report.runs:
+        evaluation = run.evaluation
+        results.add_row(
+            run.name,
+            str(len(evaluation.counts)),
+            f"{evaluation.incorrect} ({evaluation.error_rate:.1%})",
+            " ".join(
+                f"{cluster}→{name or '-'}" for cluster, name in enumerate(evaluation.group_classes)
+            ),
+        )
+    console.print(results)
+    for run in report.runs:
+        confusion = Table(title=f"{run.name}: documents of each class in each cluster")
+        confusion.add_column("cluster")
+        for name in run.evaluation.classes:
+            confusion.add_column(name, justify="right")
+        for number, row in enumerate(run.evaluation.counts):
+            confusion.add_row(str(number), *(str(int(count)) for count in row))
+        console.print(confusion)
+    tried = ", ".join(f"{k}: {v:.2f}" for k, v in report.em_auto.cv_log_likelihoods.items())
+    console.print(f"EM cross-validated log likelihood by number of groups: {tried}")
+
+    folder = (output or database_file).parent
+    for path in save_report(report, folder, database_file.stem):
+        console.print(f"Saved {path}")
 
 
 @app.command()

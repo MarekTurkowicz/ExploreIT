@@ -1,13 +1,9 @@
-import csv
-from pathlib import Path
-
 import numpy as np
 from scipy.spatial.distance import cdist
 
 from exploreit.clustering.distance import (
     document_labels,
     manhattan_distances,
-    write_documents_legend_csv,
 )
 
 
@@ -36,12 +32,5 @@ def test_no_documents_give_an_empty_matrix() -> None:
     assert manhattan_distances(np.zeros((0, 3))).shape == (0, 0)
 
 
-def test_legend_names_each_document(tmp_path: Path) -> None:
-    path = tmp_path / "legend.csv"
-
-    write_documents_legend_csv(["https://a.pl/", "https://b.pl/"], path)
-
-    with path.open(encoding="utf-8-sig") as file:
-        rows = list(csv.reader(file))
-    assert rows == [["label", "url"], ["D1", "https://a.pl/"], ["D2", "https://b.pl/"]]
+def test_documents_get_short_labels() -> None:
     assert document_labels(2) == ["D1", "D2"]
