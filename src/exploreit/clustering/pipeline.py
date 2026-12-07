@@ -8,7 +8,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from exploreit.clustering.arff import write_arff
-from exploreit.clustering.distance import Matrix, document_labels, manhattan_distances
+from exploreit.clustering.distance import (
+    Matrix,
+    correlation_distances,
+    cosine_distances,
+    document_labels,
+    manhattan_distances,
+)
 from exploreit.clustering.em import EMResult, em
 from exploreit.clustering.evaluation import ClassesToClusters, classes_to_clusters
 from exploreit.clustering.farthest import farthest_first
@@ -26,6 +32,7 @@ from exploreit.clustering.kmeans import simple_kmeans
 from exploreit.clustering.similarity import MIN_SIMILAR, similarity_matrix, smallest_threshold
 from exploreit.clustering.tfidf import TermMatrix
 from exploreit.csvfile import decimal, write_rows
+from exploreit.options import Distance
 from exploreit.ranking.matrix import write_matrix_csv
 
 ALGORITHMS: dict[str, Callable[[Matrix, int], NDArray[np.int64]]] = {
@@ -35,6 +42,11 @@ ALGORITHMS: dict[str, Callable[[Matrix, int], NDArray[np.int64]]] = {
     "EM": lambda values, k: em(values, k).assignments,
 }
 EM_AUTO = "EM (number of groups chosen)"
+DISTANCES: dict[Distance, Callable[[Matrix], Matrix]] = {
+    Distance.MANHATTAN: manhattan_distances,
+    Distance.COSINE: cosine_distances,
+    Distance.CORRELATION: correlation_distances,
+}
 
 
 @dataclass(frozen=True)
@@ -62,15 +74,19 @@ class GroupingReport:
 
 
 def group_documents(
-    matrix: TermMatrix, threshold: float | None = None, min_similar: int = MIN_SIMILAR
+    matrix: TermMatrix,
+    threshold: float | None = None,
+    min_similar: int = MIN_SIMILAR,
+    distance: Distance = Distance.MANHATTAN,
 ) -> GroupingReport:
     """Group the documents by similar sets (step 3) and check the algorithms on them (6-7).
 
     Without a threshold, the smallest one giving every document `min_similar` similar
-    documents is taken. The URL column is never used, only the term weights.
+    documents is taken. The URL column is never used, only the term weights. The
+    distance only decides the groups of step 3; the algorithms keep Weka's own measures.
     """
     values = matrix.values
-    distances = manhattan_distances(values)
+    distances = DISTANCES[distance](values)
     if threshold is None:
         threshold = smallest_threshold(distances, min_similar)
     similarity = similarity_matrix(distances, threshold)

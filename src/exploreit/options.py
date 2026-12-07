@@ -42,3 +42,11 @@ class Dangling(StrEnum):
 
     LOST = "lost"
     SPREAD = "spread"
+
+
+class Distance(StrEnum):
+    """How far apart two documents are, for grouping them."""
+
+    MANHATTAN = "manhattan"
+    COSINE = "cosine"
+    CORRELATION = "correlation"

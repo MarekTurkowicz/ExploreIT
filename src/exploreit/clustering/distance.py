@@ -13,6 +13,29 @@ def manhattan_distances(values: Matrix) -> Matrix:
     return distances
 
 
+def cosine_distances(values: Matrix) -> Matrix:
+    """1 - cos(angle) between rows: 0 for the same mix of terms, 1 for no term in common.
+
+    It compares which terms a document uses and in what proportion, not how much text
+    it has. A row of zeros is at distance 1 from every other row.
+    """
+    return _angle_distances(np.asarray(values, dtype=float))
+
+
+def correlation_distances(values: Matrix) -> Matrix:
+    """1 - Pearson correlation between rows (from 0 to 2); cosine after centring each row."""
+    rows = np.asarray(values, dtype=float)
+    return _angle_distances(rows - rows.mean(axis=1, keepdims=True))
+
+
+def _angle_distances(rows: Matrix) -> Matrix:
+    lengths = np.linalg.norm(rows, axis=1, keepdims=True)
+    unit = np.divide(rows, lengths, out=np.zeros_like(rows), where=lengths > 0)
+    distances: Matrix = np.clip(1 - unit @ unit.T, 0, 2)
+    np.fill_diagonal(distances, 0)
+    return distances
+
+
 def euclidean_distances(values: Matrix) -> Matrix:
     """Straight-line distance between every pair of rows."""
     rows = np.asarray(values, dtype=float)

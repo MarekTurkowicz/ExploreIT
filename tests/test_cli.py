@@ -314,3 +314,21 @@ def test_cluster_command_rejects_too_few_documents(tmp_path: Path) -> None:
 
     assert result.exit_code == 1
     assert "cannot form sets" in result.output
+
+
+def test_cluster_command_accepts_another_distance(tmp_path: Path) -> None:
+    rows = [
+        *(f"https://cats.pl/{n},kot mruczy kot miauczy mleko kot{n % 3} sierść" for n in range(4)),
+        *(
+            f"https://cars.pl/{n},auto silnik auto opony benzyna auto{n % 3} droga"
+            for n in range(4)
+        ),
+    ]
+    database = tmp_path / "pages.csv"
+    database.write_text("url,body\n" + "\n".join(rows) + "\n", encoding="utf-8")
+
+    args = ["cluster", str(database), "--min-documents", "1", "--distance", "correlation"]
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    assert "Correlation distance" in result.output

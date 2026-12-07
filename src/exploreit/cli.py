@@ -31,7 +31,14 @@ from exploreit.export import write_gexf, write_html
 from exploreit.frontier import Strategy
 from exploreit.graph import compute_stats
 from exploreit.models import CrawledPage
-from exploreit.options import USER_AGENT, ContentField, Dangling, LinkMode, Normalization
+from exploreit.options import (
+    USER_AGENT,
+    ContentField,
+    Dangling,
+    Distance,
+    LinkMode,
+    Normalization,
+)
 from exploreit.storage import write_csv, write_sqlite
 from exploreit.urls import Scope
 
@@ -563,6 +570,13 @@ def cluster(
     min_similar: Annotated[
         int, typer.Option(min=1, help="Similar documents each one needs, itself included.")
     ] = 3,
+    distance: Annotated[
+        Distance,
+        typer.Option(
+            help="Distance between documents in step 3: manhattan (the instruction's example), "
+            "cosine or correlation (1 - Pearson r); the last two do not grow with page length."
+        ),
+    ] = Distance.MANHATTAN,
 ) -> None:
     """Group pages of a CSV content database and compare grouping algorithms.
 
@@ -588,13 +602,14 @@ def cluster(
         ),
     )
     try:
-        report = group_documents(matrix, threshold, min_similar)
+        report = group_documents(matrix, threshold, min_similar, distance)
     except ValueError as error:
         console.print(f"[red]{error}[/]")
         raise typer.Exit(code=1) from error
 
     console.print(
-        f"\nThreshold {report.threshold:.4f}: {len(report.groups)} groups, sizes "
+        f"\n{distance.capitalize()} distance, threshold {report.threshold:.4f}: "
+        f"{len(report.groups)} groups, sizes "
         f"{[len(group) for group in report.groups]}"
     )
     if len(report.groups) == 1:
