@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from exploreit.config import CrawlConfig
 from exploreit.crawler import CrawlResult, crawl
+from exploreit.csvfile import SEPARATOR
 from exploreit.frontier import Strategy
 from exploreit.graph import GraphStats, compute_stats
 from exploreit.options import LinkMode
@@ -112,7 +113,9 @@ def save_comparison(results: Iterable[CrawlResult], directory: Path) -> pd.DataF
     if table.empty:
         raise ValueError(f"no crawl results in {directory}")
     directory.mkdir(parents=True, exist_ok=True)
-    table.to_csv(directory / SUMMARY_FILE, index=False)
+    table.to_csv(
+        directory / SUMMARY_FILE, index=False, sep=SEPARATOR, decimal=",", encoding="utf-8-sig"
+    )
     save_figure(comparison_figure(table), directory / CHART_FILE)
     return table
 

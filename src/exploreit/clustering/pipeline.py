@@ -1,6 +1,5 @@
 """Steps 3-7 in one go: distances, similar sets, greedy groups, algorithms and evaluation."""
 
-import csv
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +25,7 @@ from exploreit.clustering.hierarchical import hierarchical
 from exploreit.clustering.kmeans import simple_kmeans
 from exploreit.clustering.similarity import MIN_SIMILAR, similarity_matrix, smallest_threshold
 from exploreit.clustering.tfidf import TermMatrix
+from exploreit.csvfile import decimal, write_rows
 from exploreit.ranking.matrix import write_matrix_csv
 
 ALGORITHMS: dict[str, Callable[[Matrix, int], NDArray[np.int64]]] = {
@@ -114,7 +114,7 @@ def save_report(report: GroupingReport, folder: Path, stem: str) -> list[Path]:
     _write_csv(
         paths["thresholds"],
         ["threshold", "smallest similar set", "groups", "smallest group"],
-        [[f"{t.threshold:.4f}", t.smallest_set, t.groups, t.smallest_group] for t in report.trials],
+        [[decimal(t.threshold), t.smallest_set, t.groups, t.smallest_group] for t in report.trials],
     )
     _write_csv(
         paths["documents"],
@@ -134,7 +134,7 @@ def save_report(report: GroupingReport, folder: Path, stem: str) -> list[Path]:
                 run.name,
                 len(run.evaluation.counts),
                 run.evaluation.incorrect,
-                f"{run.evaluation.error_rate:.4f}",
+                decimal(run.evaluation.error_rate),
                 " ".join(
                     f"{cluster}:{name or '-'}"
                     for cluster, name in enumerate(run.evaluation.group_classes)
@@ -160,8 +160,4 @@ def confusion_text(evaluation: ClassesToClusters) -> str:
 
 
 def _write_csv(path: Path, header: list[str], rows: list[list[object]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.writer(file)
-        writer.writerow(header)
-        writer.writerows(rows)
+    write_rows(path, [header, *rows])

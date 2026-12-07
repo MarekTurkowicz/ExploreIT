@@ -142,7 +142,7 @@ def test_store_and_diff_commands(respx_mock: respx.MockRouter, tmp_path: Path) -
 
     assert stored.exit_code == 0, stored.output
     assert (tmp_path / "a.csv").read_text(encoding="utf-8-sig").splitlines()[1] == (
-        'https://example.com/,"a, b"'
+        "https://example.com/;a, b"
     )
     assert (tmp_path / "a.sqlite").exists()
     assert compared.exit_code == 0, compared.output

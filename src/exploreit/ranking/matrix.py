@@ -1,12 +1,12 @@
 """Adjacency matrices of the ranking graph."""
 
-import csv
 from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
+from exploreit.csvfile import decimal, write_rows
 from exploreit.models import Region
 from exploreit.ranking.graph import LinkGraph
 
@@ -73,24 +73,27 @@ def short_labels(graph: LinkGraph) -> list[str]:
 
 def write_matrix_csv(matrix: Matrix, labels: Sequence[str], path: Path) -> None:
     """Save a matrix with row and column labels, e.g. for a spreadsheet or a report."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.writer(file)
-        writer.writerow(["", *labels])
-        for label, row in zip(labels, matrix, strict=True):
-            writer.writerow([label, *(_format(value) for value in row)])
+    write_rows(
+        path,
+        [
+            ["", *labels],
+            *(
+                [label, *(decimal(value) for value in row)]
+                for label, row in zip(labels, matrix, strict=True)
+            ),
+        ],
+    )
 
 
 def write_legend_csv(graph: LinkGraph, path: Path) -> None:
     """Save which short label stands for which page."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.writer(file)
-        writer.writerow(["label", "url", "links out", "links in"])
-        for label, page in zip(short_labels(graph), graph.pages, strict=True):
-            writer.writerow([label, page, len(graph.out_links[page]), graph.in_degree[page]])
-
-
-def _format(value: float) -> str:
-    """1 and 0 stay short; fractions such as 1/3 keep four decimals."""
-    return f"{value:g}" if float(value).is_integer() else f"{value:.4f}"
+    write_rows(
+        path,
+        [
+            ["label", "url", "links out", "links in"],
+            *(
+                [label, page, len(graph.out_links[page]), graph.in_degree[page]]
+                for label, page in zip(short_labels(graph), graph.pages, strict=True)
+            ),
+        ],
+    )

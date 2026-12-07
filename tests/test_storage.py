@@ -22,7 +22,7 @@ def test_csv_round_trip_with_all_fields(tmp_path: Path) -> None:
     write_csv(CONTENTS, path)
 
     with path.open(newline="", encoding="utf-8-sig") as file:
-        rows = list(csv.DictReader(file))
+        rows = list(csv.DictReader(file, delimiter=";"))
     assert list(rows[0]) == ["url", "title", "description", "keywords", "body"]
     assert rows[0]["keywords"] == "a, b"
     assert rows[0]["body"] == 'Says "hi", twice'

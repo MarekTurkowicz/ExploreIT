@@ -381,8 +381,8 @@ def store(
         ),
     ],
     separator: Annotated[
-        str, typer.Option(help="One-character CSV separator, e.g. ';'. Use '\\t' for tab.")
-    ] = ",",
+        str, typer.Option(help="One-character CSV separator, e.g. ','. Use '\\t' for tab.")
+    ] = ";",
     sqlite: Annotated[bool, typer.Option("--sqlite", help="Also save a SQLite database.")] = False,
 ) -> None:
     """Save page content of a crawl as CSV (and SQLite) next to the crawl file."""

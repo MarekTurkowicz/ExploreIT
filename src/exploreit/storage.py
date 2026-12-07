@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from exploreit.crawler import CrawlResult
+from exploreit.csvfile import SEPARATOR
 from exploreit.models import PageContent
 from exploreit.options import ContentField
 
@@ -40,7 +41,7 @@ def write_csv(
     contents: Sequence[PageContent],
     path: Path,
     fields: Sequence[ContentField] = tuple(ContentField),
-    separator: str = ",",
+    separator: str = SEPARATOR,
 ) -> None:
     """Save the chosen fields of every page as CSV (UTF-8 with BOM, so Excel reads it)."""
     path.parent.mkdir(parents=True, exist_ok=True)

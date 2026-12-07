@@ -20,7 +20,7 @@ GRAPH = LinkGraph(
 
 def read(path: Path) -> list[list[str]]:
     with path.open(newline="", encoding="utf-8-sig") as file:
-        return list(csv.reader(file))
+        return list(csv.reader(file, delimiter=";"))
 
 
 def test_adjacency_matrix_rows_are_sources_columns_are_targets() -> None:
@@ -53,6 +53,6 @@ def test_matrix_and_legend_csv(tmp_path: Path) -> None:
 
     rows = read(tmp_path / "a.csv")
     assert rows[0] == ["", "P1", "P2", "P3", "P4", "P5"]
-    assert rows[1] == ["P1", "0", "0.5000", "0.5000", "0", "0"]
-    assert rows[2] == ["P2", "0", "0", "0.5000", "0", "0.5000"]
+    assert rows[1] == ["P1", "0", "0,5000", "0,5000", "0", "0"]
+    assert rows[2] == ["P2", "0", "0", "0,5000", "0", "0,5000"]
     assert read(tmp_path / "legend.csv")[1] == ["P1", "a", "2", "2"]

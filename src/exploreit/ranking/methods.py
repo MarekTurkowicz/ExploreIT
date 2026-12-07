@@ -4,7 +4,6 @@ Adding a method means writing one function `(graph, settings) -> Scores` and lis
 it in METHODS; the comparison, the command line and the application pick it up.
 """
 
-import csv
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -13,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from exploreit.csvfile import decimal, write_rows
 from exploreit.options import Dangling, Normalization
 from exploreit.ranking.bridges import betweenness
 from exploreit.ranking.eigen import leading_eigenvector
@@ -239,19 +239,20 @@ def write_ranking_csv(comparison: Comparison, path: Path) -> None:
     """Save the place and score of every page under every method, best first."""
     labels = dict(zip(comparison.graph.pages, short_labels(comparison.graph), strict=True))
     names = [result.method.name for result in comparison.results]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8-sig") as file:
-        writer = csv.writer(file)
-        writer.writerow(
-            ["label", "url", *(f"{name} {kind}" for name in names for kind in ("place", "score"))]
-        )
-        for page, page_places, scores in comparison.table():
-            values = (
+    header = ["label", "url", *(f"{name} {kind}" for name in names for kind in ("place", "score"))]
+    rows = [
+        [
+            labels[page],
+            page,
+            *(
                 value
                 for place, score in zip(page_places, scores, strict=True)
-                for value in (place, f"{score:.6g}")
-            )
-            writer.writerow([labels[page], page, *values])
+                for value in (place, decimal(score, 6))
+            ),
+        ]
+        for page, page_places, scores in comparison.table()
+    ]
+    write_rows(path, [header, *rows])
 
 
 def run_method(method: Method, graph: LinkGraph, settings: Settings) -> MethodResult:
