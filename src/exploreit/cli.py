@@ -431,6 +431,14 @@ IdfTransform = Annotated[
 WordsToKeep = Annotated[
     int, typer.Option(min=1, help="Keep only this many most used terms as columns.")
 ]
+NormalizeDocLength = Annotated[
+    bool,
+    typer.Option(
+        "--normalize-doc-length/--no-normalize-doc-length",
+        help="Scale every document to the average length, so long pages are not far "
+        "from all others just for having many words.",
+    ),
+]
 
 
 @dataclass(frozen=True)
@@ -444,6 +452,7 @@ class _TermOptions:
     tf: bool
     idf: bool
     words_to_keep: int
+    normalize_doc_length: bool
 
 
 def _term_databases(database_file: Path, options: _TermOptions) -> "TermMatrix":
@@ -482,6 +491,7 @@ def _term_databases(database_file: Path, options: _TermOptions) -> "TermMatrix":
         tf_transform=options.tf,
         idf_transform=options.idf,
         words_to_keep=options.words_to_keep,
+        normalize_doc_length=options.normalize_doc_length,
     )
     vector_file = arff_file.with_name(f"{arff_file.stem}_tfidf.arff")
     write_arff(
@@ -505,6 +515,7 @@ def arff(
     tf: TfTransform = True,
     idf: IdfTransform = True,
     words_to_keep: WordsToKeep = 1000,
+    normalize_doc_length: NormalizeDocLength = False,
 ) -> None:
     """Save pages of a CSV content database as ARFF: their terms, then term weights.
 
@@ -523,6 +534,7 @@ def arff(
             tf,
             idf,
             words_to_keep,
+            normalize_doc_length,
         ),
     )
 
@@ -539,6 +551,7 @@ def cluster(
     tf: TfTransform = True,
     idf: IdfTransform = True,
     words_to_keep: WordsToKeep = 1000,
+    normalize_doc_length: NormalizeDocLength = False,
     threshold: Annotated[
         float | None,
         typer.Option(
@@ -571,6 +584,7 @@ def cluster(
             tf,
             idf,
             words_to_keep,
+            normalize_doc_length,
         ),
     )
     try:

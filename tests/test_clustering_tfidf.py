@@ -7,6 +7,7 @@ from exploreit.clustering.tfidf import (
     kept_terms,
     matrix_attributes,
     matrix_rows,
+    normalized_lengths,
     string_to_word_vector,
     word_counts,
 )
@@ -63,3 +64,21 @@ def test_matrix_as_arff_columns_and_rows() -> None:
 
     assert matrix_attributes(matrix) == [("url_", "string"), ("kot", "numeric"), ("url", "numeric")]
     assert matrix_rows(matrix) == [["a", 1.0, 0.0], ["b", 0.0, 1.0]]
+
+
+def test_normalized_documents_all_have_the_average_length() -> None:
+    values = np.array([[3.0, 4.0], [0.0, 1.0], [0.0, 0.0]])
+
+    scaled = normalized_lengths(values)
+
+    average = (5.0 + 1.0 + 0.0) / 3
+    assert np.linalg.norm(scaled, axis=1).tolist() == pytest.approx([average, average, 0])
+    assert scaled[0].tolist() == pytest.approx([3 * average / 5, 4 * average / 5])
+
+
+def test_normalize_doc_length_is_off_by_default() -> None:
+    plain = string_to_word_vector(DOCUMENTS).values
+    normalized = string_to_word_vector(DOCUMENTS, normalize_doc_length=True).values
+
+    assert np.allclose(normalized, normalized_lengths(plain))
+    assert not np.allclose(plain, normalized)

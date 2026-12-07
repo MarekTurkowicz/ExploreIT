@@ -7,7 +7,9 @@ The options follow Weka's names:
 - `idf_transform`: the value f becomes f * log(N / df), where N is the number of
   documents and df the number of documents with the term;
 - `words_to_keep`: only the most frequent terms are kept (by all their uses together);
-  terms tied with the last one kept stay as well.
+  terms tied with the last one kept stay as well;
+- `normalize_doc_length`: every document's weights are scaled to the average
+  Euclidean length of all documents (Weka's "Normalize all data").
 
 Terms become columns in alphabetical order, like Weka's dictionary.
 """
@@ -64,6 +66,7 @@ def string_to_word_vector(
     tf_transform: bool = True,
     idf_transform: bool = True,
     words_to_keep: int | None = WORDS_TO_KEEP,
+    normalize_doc_length: bool = False,
 ) -> TermMatrix:
     """Term weights of every document; with the defaults these are TF-IDF weights."""
     counts = word_counts(documents, words_to_keep)
@@ -73,7 +76,24 @@ def string_to_word_vector(
     if idf_transform:
         with_term = np.count_nonzero(counts.values, axis=0)
         values = values * np.log(len(counts.urls) / np.maximum(with_term, 1))
+    if normalize_doc_length:
+        values = normalized_lengths(values)
     return TermMatrix(counts.urls, counts.terms, values)
+
+
+def normalized_lengths(values: np.ndarray) -> np.ndarray:
+    """Every row scaled to the average Euclidean length of all rows.
+
+    Weka's normalizeDocLength: a long page no longer lies far from every other page
+    just because it uses many words. Rows of zeros stay zeros.
+    """
+    lengths = np.linalg.norm(values, axis=1, keepdims=True)
+    if len(values) == 0:
+        return values
+    scaled: np.ndarray = np.divide(
+        values * lengths.mean(), lengths, out=np.zeros_like(values), where=lengths > 0
+    )
+    return scaled
 
 
 def matrix_attributes(matrix: TermMatrix) -> list[Attribute]:
